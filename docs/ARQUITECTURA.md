@@ -31,6 +31,7 @@ gala-app/
     ├── app/                  Rutas de expo-router (solo pantallas y layouts)
     ├── auth/                 Sesión: proveedor y acciones de autenticación
     ├── mascotas/ vacunas/ cuidados/ consultas/   Un proveedor de datos por dominio
+    ├── datos/                useCarga(): estado de carga combinado de los cuatro dominios
     ├── recordatorios/        Cálculo y programación de notificaciones locales
     ├── data/                 Tipos, conversores fila → pantalla y contenido fijo de tips
     ├── components/           Componentes de interfaz (reflejan Figma)
@@ -58,8 +59,9 @@ Proveedor guarda la lista → las pantallas se redibujan
 
 - **Lectura:** cada proveedor lee todo lo del usuario al iniciar sesión (efecto sobre `usuarioId`). RLS filtra por usuario; el código no agrega `where usuario_id`.
 - **Escritura:** la acción escribe en Supabase y luego vuelve a leer la lista completa. Sin actualización optimista ni caché en disco.
-- **Errores:** las acciones devuelven `{ error?: string }` en español. Los errores de lectura se guardan en `error` del proveedor, pero **ninguna pantalla los muestra** (ver deuda técnica).
-- **Cierre de sesión:** los proveedores exponen listas vacías cuando no hay `usuarioId`.
+- **Errores de escritura:** las acciones devuelven `{ error?: string }` en español y el formulario lo muestra.
+- **Carga y errores de lectura:** cada proveedor expone `cargando` y `error`. [useCarga()](../src/datos/carga.ts) los combina (los cuatro dominios) y da un `recargar` conjunto. Las pestañas, el perfil y el detalle de consulta muestran [PantallaCarga](../src/components/PantallaCarga.tsx) mientras carga o si falló sin datos; si falló pero hay datos en memoria, muestran el aviso [ErrorCarga](../src/components/ErrorCarga.tsx) arriba. Todas permiten deslizar para recargar (`onRecargar` de `Pantalla`).
+- **Datos por usuario:** cada proveedor recuerda de qué usuario son los datos en memoria (`cargadoDe`). Si no coincide con la sesión, expone listas vacías y `cargando = true`: al cambiar de cuenta nunca se ven los datos de la anterior.
 - **Recordatorios:** `<Recordatorios/>` observa consultas, vacunas y mascotas; en cada cambio cancela todas las notificaciones locales y las vuelve a programar.
 
 ### Árbol de proveedores ([src/app/_layout.tsx](../src/app/_layout.tsx))
@@ -182,6 +184,7 @@ Detalles que no son obvios:
 |---|---|
 | [supabase.ts](../src/lib/supabase.ts) | Cliente con sesión en AsyncStorage; renueva el token solo con la app en primer plano. Lanza error si faltan las variables de entorno |
 | [fechas.ts](../src/lib/fechas.ts) | `deIso`, `aIsoLocal`, `hoyIso`, `fechaCorta`, `fechaLarga`, `fechaLargaConAnio`, `diaYMes`, `diasHasta`, `sumarDias`, `textoAIso`, `isoATexto`, `textoAHora`, `dosDigitos` |
+| [almacenamiento.ts](../src/lib/almacenamiento.ts) | `subirArchivo(bucket, ruta, uri, tipo)` → `Promise<boolean>`: lee el archivo local con `expo-file-system` (en web, `fetch`), rechaza archivos vacíos y lo sube. Único punto de subida a Storage |
 | [confirmar.ts](../src/lib/confirmar.ts) | `confirmar(titulo, mensaje, textoConfirmar?)` → `Promise<boolean>`; `Alert` en móvil, `window.confirm` en web |
 
 ### Tema — `src/theme/`
@@ -201,7 +204,7 @@ Detalles que no son obvios:
 | Tarjetas de dominio | `TarjetaRegistro`, `TarjetaVacuna`, `TarjetaConsulta`, `TarjetaTip`, `MascotaEnLista`, `FotoMascota`, `FilaMedicamento`, `FilaExamen` |
 | Acceso | `BotonesSociales` (+ `logos.ts` con los SVG), `TextoConEnlace` |
 | Navegación | `BarraNavegacion` (exporta `ESPACIO_BARRA = 120`) |
-| Estados vacíos | `SinMascota` |
+| Estados vacíos, carga y error | `SinMascota`, `PantallaCarga`, `ErrorCarga` |
 
 Colores de categoría (`CirculoIcono`): verde = salud, azul = paseo, amarillo = comida, rosa = tiempo juntos, acento = vacunas.
 
@@ -269,10 +272,10 @@ Anotado, sin corregir.
 
 | # | Problema | Dónde |
 |---|---|---|
-| 1 | Los errores de carga (`error`) y el estado `cargando` de los proveedores no se muestran: sin conexión, las listas aparecen vacías como si no hubiera datos | los 4 proveedores y todas las pestañas |
+| 1 | Resuelto el 15 nov 2026 (mejora 5), probado por el usuario en Android. Los formularios de edición abiertos directamente (sin pasar por una lista) aún muestran "No encontramos…" mientras carga | formularios con `?id=` |
 | 2 | Las URLs firmadas de las fotos vencen en 1 hora y solo se renuevan al recargar mascotas: tras una sesión larga las fotos dejan de verse | [mascotas/proveedor.tsx](../src/mascotas/proveedor.tsx) |
 | 3 | Guardar una consulta no es transaccional: si la app se cierra a mitad, puede quedar una consulta sin hijos o archivos huérfanos | [consultas/proveedor.tsx](../src/consultas/proveedor.tsx) |
-| 4 | La subida de archivos usa `fetch(uri).arrayBuffer()`; ⚠️ por confirmar que funciona con URIs `content://` de Android y archivos grandes | mascotas y consultas |
+| 4 | Corregido el 15 nov 2026: `fetch(uri).arrayBuffer()` subía archivos vacíos en Android (la foto de la mascota pesaba 14 bytes). Ahora se lee con `expo-file-system`; la foto de mascota quedó probada en Android. ⚠️ Por confirmar con PDF y archivos grandes | [lib/almacenamiento.ts](../src/lib/almacenamiento.ts) |
 | 5 | Cuidados solo carga 14 días: los anteriores existen en la base pero no se pueden ver | [cuidados/proveedor.tsx](../src/cuidados/proveedor.tsx) |
 | 6 | `traducir()` depende del texto en inglés de los errores de Supabase; un cambio de redacción cae en "Algo salió mal" | [sesion.tsx](../src/auth/sesion.tsx) |
 | 7 | El enlace de confirmación de correo no inicia sesión; solo abre la app | Auth |
@@ -298,7 +301,6 @@ Anotado, sin corregir.
 - Conversión de texto a número repetida con reglas distintas: `aNumero` (mascotas), `aDecimal`/`aEntero` (cuidados) y una versión en línea (consultas).
 - [data/mascotas.ts](../src/data/mascotas.ts) tiene su propio `MESES`, `fechaDe` y `formatearFecha`, equivalentes a `deIso` y `fechaCorta` de `lib/fechas.ts`.
 - El bloque de error + botón "Guardando…" se repite en 10 pantallas con formulario.
-- La lógica de subir un archivo a Storage está escrita tres veces (`agregar` y `actualizar` de mascotas, `agregar` de consultas).
 - El texto de la dosis ("1 tableta cada 8 h · 5 días") se compone en dos sitios del proveedor y se descompone con una expresión regular en la pantalla.
 
 ### Inconsistencias

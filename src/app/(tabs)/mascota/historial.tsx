@@ -2,6 +2,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { ErrorCarga } from '@/components/ErrorCarga';
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { CirculoIcono } from '@/components/CirculoIcono';
 import { Encabezado } from '@/components/Encabezado';
 import { Icono } from '@/components/Icono';
@@ -25,6 +28,7 @@ type Filtro = keyof typeof filtros;
 export default function HistorialMedico() {
   const { activa } = useMascotas();
   const { consultasDe } = useConsultas();
+  const carga = useCarga();
   const consultas = consultasDe(activa?.id);
   const tratamiento = tratamientoEnCurso(consultas);
   const router = useRouter();
@@ -34,8 +38,12 @@ export default function HistorialMedico() {
   const visibles = consultas.filter(filtros[filtro]);
   const anios = [...new Set(visibles.map((c) => c.anio))];
 
+  if (carga.cargando || (!activa && carga.error)) {
+    return <PantallaCarga titulo="Historial médico" carga={carga} tipo="detalle" />;
+  }
+
   return (
-    <Pantalla conBarra>
+    <Pantalla conBarra onRecargar={carga.recargar}>
       <Encabezado
         tipo="detalle"
         titulo="Historial médico"
@@ -48,6 +56,8 @@ export default function HistorialMedico() {
       />
 
       <SelectorMascota />
+
+      {carga.error ? <ErrorCarga mensaje={carga.error} onReintentar={carga.recargar} /> : null}
 
       {tratamiento ? (
       <Pressable

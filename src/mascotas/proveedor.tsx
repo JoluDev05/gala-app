@@ -4,10 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useSesion } from '@/auth/sesion';
 import type { ColorCirculo } from '@/components/CirculoIcono';
 import { aMascota, type FilaMascota, type Mascota } from '@/data/mascotas';
+import { subirArchivo } from '@/lib/almacenamiento';
 import { supabase } from '@/lib/supabase';
 
 const BUCKET_FOTOS = 'fotos-mascotas';
 const COLORES: ColorCirculo[] = ['acento', 'amarillo', 'rosa', 'azul', 'verde'];
+
+const tipoDeImagen = (ext: string) => (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg');
 
 export type NuevaMascota = {
   nombre: string;
@@ -59,7 +62,8 @@ export function ProveedorMascotas({ children }: { children: ReactNode }) {
   const { sesion } = useSesion();
   const usuarioId = sesion?.user.id;
   const [mascotas, setMascotas] = useState<Mascota[]>([]);
-  const [cargando, setCargando] = useState(true);
+  // Usuario al que pertenecen los datos en memoria; mientras no coincide con la sesión, se está cargando.
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activaId, setActivaId] = useState<string | null>(null);
   const claveActiva = `gala.mascota-activa.${usuarioId}`;
@@ -90,8 +94,8 @@ export function ProveedorMascotas({ children }: { children: ReactNode }) {
       setMascotas(r.mascotas);
       setError(null);
     }
-    setCargando(false);
-  }, []);
+    setCargadoDe(usuarioId ?? null);
+  }, [usuarioId]);
 
   const recargar = useCallback(async () => {
     if (usuarioId) aplicar(await leerMascotas());
@@ -115,11 +119,8 @@ export function ProveedorMascotas({ children }: { children: ReactNode }) {
       if (m.fotoUri) {
         const ext = (m.fotoUri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
         fotoNueva = `${usuarioId}/${Date.now()}.${ext}`;
-        const cuerpo = await (await fetch(m.fotoUri)).arrayBuffer();
-        const { error: e } = await supabase.storage
-          .from(BUCKET_FOTOS)
-          .upload(fotoNueva, cuerpo, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg' });
-        if (e) return { error: 'No pudimos subir la foto. Inténtalo de nuevo.' };
+        const subida = await subirArchivo(BUCKET_FOTOS, fotoNueva, m.fotoUri, tipoDeImagen(ext));
+        if (!subida) return { error: 'No pudimos subir la foto. Inténtalo de nuevo.' };
         fotoPath = fotoNueva;
       }
       const { error: e } = await supabase
@@ -173,11 +174,8 @@ export function ProveedorMascotas({ children }: { children: ReactNode }) {
       if (m.fotoUri) {
         const ext = (m.fotoUri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
         fotoPath = `${usuarioId}/${Date.now()}.${ext}`;
-        const cuerpo = await (await fetch(m.fotoUri)).arrayBuffer();
-        const { error: e } = await supabase.storage
-          .from(BUCKET_FOTOS)
-          .upload(fotoPath, cuerpo, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg' });
-        if (e) return { error: 'No pudimos subir la foto. Inténtalo de nuevo.' };
+        const subida = await subirArchivo(BUCKET_FOTOS, fotoPath, m.fotoUri, tipoDeImagen(ext));
+        if (!subida) return { error: 'No pudimos subir la foto. Inténtalo de nuevo.' };
       }
 
       const { data: creada, error: e } = await supabase
@@ -208,10 +206,21 @@ export function ProveedorMascotas({ children }: { children: ReactNode }) {
 
   // Al cerrar sesión no deben quedar a la vista las mascotas de la cuenta anterior.
   const valor = useMemo<Contexto>(() => {
-    const lista = usuarioId ? mascotas : [];
+    const listo = !!usuarioId && cargadoDe === usuarioId;
+    const lista = listo ? mascotas : [];
     const activa = lista.find((m) => m.id === activaId) ?? lista[0] ?? null;
-    return { mascotas: lista, activa, elegir, cargando, error, recargar, agregar, actualizar, eliminar };
-  }, [usuarioId, mascotas, activaId, elegir, cargando, error, recargar, agregar, actualizar, eliminar]);
+    return {
+      mascotas: lista,
+      activa,
+      elegir,
+      cargando: !!usuarioId && !listo,
+      error: listo ? error : null,
+      recargar,
+      agregar,
+      actualizar,
+      eliminar,
+    };
+  }, [usuarioId, mascotas, activaId, elegir, cargadoDe, error, recargar, agregar, actualizar, eliminar]);
 
   return <ContextoMascotas.Provider value={valor}>{children}</ContextoMascotas.Provider>;
 }

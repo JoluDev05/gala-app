@@ -1,6 +1,9 @@
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { ErrorCarga } from '@/components/ErrorCarga';
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { useSesion } from '@/auth/sesion';
 import { Boton } from '@/components/Boton';
 import { CirculoIcono } from '@/components/CirculoIcono';
@@ -15,15 +18,22 @@ export default function MisMascotas() {
   const router = useRouter();
   const { cerrarSesion } = useSesion();
   const { mascotas } = useMascotas();
+  const carga = useCarga();
   const agregar = () => router.push('/mascotas/nueva');
 
+  if (carga.cargando || (mascotas.length === 0 && carga.error)) {
+    return <PantallaCarga titulo="Mis mascotas" carga={carga} />;
+  }
+
   return (
-    <Pantalla conBarra>
+    <Pantalla conBarra onRecargar={carga.recargar}>
       <Encabezado
         titulo="Mis mascotas"
         sobretitulo="Tus perros"
         accion={{ icono: 'mas', etiqueta: 'Agregar mascota', onPress: agregar }}
       />
+
+      {carga.error ? <ErrorCarga mensaje={carga.error} onReintentar={carga.recargar} /> : null}
 
       <View className="gap-3">
         {mascotas.map((m) => (

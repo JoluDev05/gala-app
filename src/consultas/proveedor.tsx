@@ -10,6 +10,7 @@ import {
   type TipoExamen,
 } from '@/data/consultas';
 import { hoyIso } from '@/lib/fechas';
+import { subirArchivo } from '@/lib/almacenamiento';
 import { supabase } from '@/lib/supabase';
 
 const BUCKET_DOCUMENTOS = 'documentos';
@@ -87,7 +88,8 @@ export function ProveedorConsultas({ children }: { children: ReactNode }) {
   const { sesion } = useSesion();
   const usuarioId = sesion?.user.id;
   const [consultas, setConsultas] = useState<Consulta[]>([]);
-  const [cargando, setCargando] = useState(true);
+  // Usuario al que pertenecen los datos en memoria; mientras no coincide con la sesión, se está cargando.
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof leerConsultas>>) => {
@@ -96,8 +98,8 @@ export function ProveedorConsultas({ children }: { children: ReactNode }) {
       setConsultas(r.consultas);
       setError(null);
     }
-    setCargando(false);
-  }, []);
+    setCargadoDe(usuarioId ?? null);
+  }, [usuarioId]);
 
   useEffect(() => {
     if (!usuarioId) return;
@@ -171,11 +173,8 @@ export function ProveedorConsultas({ children }: { children: ReactNode }) {
         const filas: { consulta_id: string; nombre: string; path: string }[] = [];
         for (const [i, a] of c.archivos.entries()) {
           const path = `${usuarioId}/${consultaId}/${Date.now()}-${i}-${limpiarNombre(a.nombre)}`;
-          const cuerpo = await (await fetch(a.uri)).arrayBuffer();
-          const { error: eu } = await supabase.storage
-            .from(BUCKET_DOCUMENTOS)
-            .upload(path, cuerpo, { contentType: a.tipo || 'application/octet-stream' });
-          if (eu) return deshacer();
+          const subida = await subirArchivo(BUCKET_DOCUMENTOS, path, a.uri, a.tipo || 'application/octet-stream');
+          if (!subida) return deshacer();
           subidos.push(path);
           filas.push({ consulta_id: consultaId, nombre: a.nombre, path });
         }
@@ -310,11 +309,12 @@ export function ProveedorConsultas({ children }: { children: ReactNode }) {
   }, []);
 
   const valor = useMemo<Contexto>(() => {
-    const lista = usuarioId ? consultas : [];
+    const listo = !!usuarioId && cargadoDe === usuarioId;
+    const lista = listo ? consultas : [];
     return {
       consultas: lista,
-      cargando,
-      error,
+      cargando: !!usuarioId && !listo,
+      error: listo ? error : null,
       recargar,
       consultasDe: (id) => lista.filter((x) => x.mascotaId === id),
       agregar,
@@ -330,7 +330,7 @@ export function ProveedorConsultas({ children }: { children: ReactNode }) {
   }, [
     usuarioId,
     consultas,
-    cargando,
+    cargadoDe,
     error,
     recargar,
     agregar,

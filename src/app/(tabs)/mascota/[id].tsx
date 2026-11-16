@@ -2,6 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment } from 'react';
 import { Image, View } from 'react-native';
 
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { Dato } from '@/components/Dato';
 import { Encabezado } from '@/components/Encabezado';
 import { Estado } from '@/components/Estado';
@@ -35,6 +37,7 @@ export default function PerfilMascota() {
   const { vacunasDe } = useVacunas();
   const { consultasDe } = useConsultas();
   const { cuidadosDe } = useCuidados();
+  const carga = useCarga();
   const mascota = mascotas.find((m) => m.id === id);
   // Cartilla, cuidados e historial muestran a la mascota activa: se elige antes de abrirlos.
   const irA = (ruta: '/vacunas' | '/cuidados' | '/mascota/historial') => {
@@ -46,6 +49,9 @@ export default function PerfilMascota() {
   const ultimaConsulta = consultasDe(id)[0];
   const nCuidados = cuidadosDe(id).length;
 
+  if (carga.cargando || (!mascota && carga.error)) {
+    return <PantallaCarga titulo="Perfil" tipo="detalle" carga={carga} />;
+  }
   if (!mascota) {
     return (
       <Pantalla conBarra>

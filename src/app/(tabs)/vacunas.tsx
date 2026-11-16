@@ -1,6 +1,9 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { ErrorCarga } from '@/components/ErrorCarga';
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { Encabezado } from '@/components/Encabezado';
 import { SelectorMascota } from '@/components/SelectorMascota';
 import { Pantalla } from '@/components/Pantalla';
@@ -18,6 +21,7 @@ export default function Vacunas() {
   const { activa } = useMascotas();
   const router = useRouter();
   const { vacunasDe } = useVacunas();
+  const carga = useCarga();
   const vacunas = vacunasDe(activa?.id);
   const resumenVacunas = resumir(vacunas);
   const pendientes = vacunas.filter((v) => v.estado !== 'aplicada');
@@ -25,10 +29,13 @@ export default function Vacunas() {
 
   const editar = (id: string) => router.push({ pathname: '/vacunas/nueva', params: { id } });
 
+  if (carga.cargando || (!activa && carga.error)) {
+    return <PantallaCarga titulo="Cartilla de vacunación" carga={carga} />;
+  }
   if (!activa) return <SinMascota titulo="Cartilla de vacunación" />;
 
   return (
-    <Pantalla conBarra>
+    <Pantalla conBarra onRecargar={carga.recargar}>
       <Encabezado
         tipo="detalle"
         titulo="Cartilla de vacunación"
@@ -42,6 +49,8 @@ export default function Vacunas() {
       />
 
       <SelectorMascota />
+
+      {carga.error ? <ErrorCarga mensaje={carga.error} onReintentar={carga.recargar} /> : null}
 
       <View className="flex-row gap-2">
         <ResumenDato icono="check" color="verde" valor={String(resumenVacunas.aplicadas)} etiqueta="Aplicadas" />

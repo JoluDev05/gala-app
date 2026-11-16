@@ -50,7 +50,8 @@ export function ProveedorVacunas({ children }: { children: ReactNode }) {
   const { sesion } = useSesion();
   const usuarioId = sesion?.user.id;
   const [vacunas, setVacunas] = useState<Vacuna[]>([]);
-  const [cargando, setCargando] = useState(true);
+  // Usuario al que pertenecen los datos en memoria; mientras no coincide con la sesión, se está cargando.
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof leerVacunas>>) => {
@@ -59,8 +60,8 @@ export function ProveedorVacunas({ children }: { children: ReactNode }) {
       setVacunas(r.vacunas);
       setError(null);
     }
-    setCargando(false);
-  }, []);
+    setCargadoDe(usuarioId ?? null);
+  }, [usuarioId]);
 
   useEffect(() => {
     if (!usuarioId) return;
@@ -132,18 +133,19 @@ export function ProveedorVacunas({ children }: { children: ReactNode }) {
   );
 
   const valor = useMemo<Contexto>(() => {
-    const lista = usuarioId ? vacunas : [];
+    const listo = !!usuarioId && cargadoDe === usuarioId;
+    const lista = listo ? vacunas : [];
     return {
       vacunas: lista,
-      cargando,
-      error,
+      cargando: !!usuarioId && !listo,
+      error: listo ? error : null,
       recargar,
       vacunasDe: (id) => lista.filter((x) => x.mascotaId === id),
       agregar,
       actualizar,
       eliminar,
     };
-  }, [usuarioId, vacunas, cargando, error, recargar, agregar, actualizar, eliminar]);
+  }, [usuarioId, vacunas, cargadoDe, error, recargar, agregar, actualizar, eliminar]);
 
   return <ContextoVacunas.Provider value={valor}>{children}</ContextoVacunas.Provider>;
 }

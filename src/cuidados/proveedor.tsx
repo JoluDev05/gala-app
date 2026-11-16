@@ -65,7 +65,8 @@ export function ProveedorCuidados({ children }: { children: ReactNode }) {
   const { sesion } = useSesion();
   const usuarioId = sesion?.user.id;
   const [cuidados, setCuidados] = useState<Cuidado[]>([]);
-  const [cargando, setCargando] = useState(true);
+  // Usuario al que pertenecen los datos en memoria; mientras no coincide con la sesión, se está cargando.
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof leerCuidados>>) => {
@@ -74,8 +75,8 @@ export function ProveedorCuidados({ children }: { children: ReactNode }) {
       setCuidados(r.cuidados);
       setError(null);
     }
-    setCargando(false);
-  }, []);
+    setCargadoDe(usuarioId ?? null);
+  }, [usuarioId]);
 
   useEffect(() => {
     if (!usuarioId) return;
@@ -121,18 +122,19 @@ export function ProveedorCuidados({ children }: { children: ReactNode }) {
   );
 
   const valor = useMemo<Contexto>(() => {
-    const lista = usuarioId ? cuidados : [];
+    const listo = !!usuarioId && cargadoDe === usuarioId;
+    const lista = listo ? cuidados : [];
     return {
       cuidados: lista,
-      cargando,
-      error,
+      cargando: !!usuarioId && !listo,
+      error: listo ? error : null,
       recargar,
       cuidadosDe: (id) => lista.filter((x) => x.mascotaId === id),
       agregar,
       actualizar,
       eliminar,
     };
-  }, [usuarioId, cuidados, cargando, error, recargar, agregar, actualizar, eliminar]);
+  }, [usuarioId, cuidados, cargadoDe, error, recargar, agregar, actualizar, eliminar]);
 
   return <ContextoCuidados.Provider value={valor}>{children}</ContextoCuidados.Provider>;
 }

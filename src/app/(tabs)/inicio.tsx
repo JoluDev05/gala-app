@@ -1,6 +1,9 @@
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { ErrorCarga } from '@/components/ErrorCarga';
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { Dato } from '@/components/Dato';
 import { Encabezado } from '@/components/Encabezado';
 import { FotoMascota } from '@/components/FotoMascota';
@@ -35,14 +38,18 @@ export default function Inicio() {
   const { activa: mascota } = useMascotas();
   const { vacunasDe } = useVacunas();
   const { cuidadosDe } = useCuidados();
+  const carga = useCarga();
   const proxima = proximaDosis(vacunasDe(mascota?.id));
+  if (carga.cargando || (!mascota && carga.error)) {
+    return <PantallaCarga titulo="Inicio" carga={carga} />;
+  }
   if (!mascota) return <SinMascota titulo="Inicio" />;
 
   const registrosDeHoy = cuidadosDe(mascota?.id).filter((c) => c.dia === hoyIso()).slice(0, 3);
   const verPerfil = () => router.push({ pathname: '/mascota/[id]', params: { id: mascota.id } });
 
   return (
-    <Pantalla conBarra>
+    <Pantalla conBarra onRecargar={carga.recargar}>
       <Encabezado
         titulo={saludo()}
         sobretitulo={fechaLarga(hoyIso())}
@@ -50,6 +57,8 @@ export default function Inicio() {
       />
 
       <SelectorMascota />
+
+      {carga.error ? <ErrorCarga mensaje={carga.error} onReintentar={carga.recargar} /> : null}
 
       <Tarjeta className="gap-4">
         <View className="flex-row items-center gap-4">

@@ -2,6 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment } from 'react';
 import { Alert, Linking, Pressable, Share, View } from 'react-native';
 
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { Boton } from '@/components/Boton';
 import { Encabezado } from '@/components/Encabezado';
 import { FilaExamen } from '@/components/FilaExamen';
@@ -48,6 +50,7 @@ export default function DetalleConsulta() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { consultas, urlArchivo, eliminarArchivo } = useConsultas();
+  const carga = useCarga();
   const consulta = consultas.find((c) => c.id === id);
 
   const abrirArchivo = async (path: string) => {
@@ -62,6 +65,9 @@ export default function DetalleConsulta() {
     if (r.error) Alert.alert('No pudimos quitar el archivo', r.error);
   };
 
+  if (carga.cargando || (!consulta && carga.error)) {
+    return <PantallaCarga titulo="Consulta" tipo="detalle" conBarra={false} carga={carga} />;
+  }
   if (!consulta) {
     return (
       <Pantalla>

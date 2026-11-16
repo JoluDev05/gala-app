@@ -2,6 +2,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { ErrorCarga } from '@/components/ErrorCarga';
+import { PantallaCarga } from '@/components/PantallaCarga';
+import { useCarga } from '@/datos/carga';
 import { Encabezado } from '@/components/Encabezado';
 import { SelectorMascota } from '@/components/SelectorMascota';
 import { Pantalla } from '@/components/Pantalla';
@@ -34,6 +37,7 @@ export default function Cuidados() {
   const router = useRouter();
   const [filtro, setFiltro] = useState<TipoCuidado | null>(null);
   const { cuidadosDe } = useCuidados();
+  const carga = useCarga();
   const todos = cuidadosDe(activa?.id);
   const resumenHoy = resumenDelDia(todos, hoyIso());
   const visibles = todos.filter((c) => !filtro || c.tipo === filtro);
@@ -45,10 +49,13 @@ export default function Cuidados() {
     else dias.push({ dia: c.dia, registros: [c] });
   }
 
+  if (carga.cargando || (!activa && carga.error)) {
+    return <PantallaCarga titulo="Cuidados" carga={carga} />;
+  }
   if (!activa) return <SinMascota titulo="Cuidados" />;
 
   return (
-    <Pantalla conBarra>
+    <Pantalla conBarra onRecargar={carga.recargar}>
       <Encabezado
         titulo="Cuidados"
         sobretitulo={activa?.nombre}
@@ -60,6 +67,8 @@ export default function Cuidados() {
       />
 
       <SelectorMascota />
+
+      {carga.error ? <ErrorCarga mensaje={carga.error} onReintentar={carga.recargar} /> : null}
 
       <View className="flex-row flex-wrap gap-2">
         {filtros.map((f) => (

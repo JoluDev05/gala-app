@@ -14,7 +14,7 @@ Complejidad: **S** = horas · **M** = 1–2 días · **L** = varios días.
 | 2 | Enlace de confirmación de correo que inicie sesión | Usuario | Alta | M | pendiente |
 | 3 | Login social (Google, Apple, Facebook) | Usuario | Media | L | pendiente |
 | 4 | Repositorio git | Claude | Alta | S | hecho (15 nov 2026) |
-| 5 | Mostrar estados de carga y de error | Claude | Alta | M | pendiente |
+| 5 | Mostrar estados de carga y de error | Claude | Alta | M | hecho (15 nov 2026), probado en Android |
 | 6 | Renovar las URLs de las fotos | Claude | Alta | S | pendiente |
 | 7 | Sincronizar migraciones y generar tipos de Supabase | Claude | Media | S | pendiente |
 | 8 | Guardado de consulta en una transacción | Claude | Media | M | pendiente |
@@ -91,9 +91,9 @@ Complejidad: **S** = horas · **M** = 1–2 días · **L** = varios días.
 ### 5. Mostrar estados de carga y de error
 
 - **Objetivo:** sin conexión o mientras carga, las pestañas muestran "aún no hay registros" o "Agrega a tu primera mascota", lo que parece pérdida de datos.
-- **Prioridad:** alta · **Complejidad:** M · **Estado:** pendiente
+- **Prioridad:** alta · **Complejidad:** M · **Estado:** hecho (15 nov 2026). Implementado con `useCarga()` ([src/datos/carga.ts](../src/datos/carga.ts)), `PantallaCarga`, `ErrorCarga` y `onRecargar` en `Pantalla`. El usuario lo probó en Android en modo avión.
 - **Dependencias:** ninguna.
-- **Plan:**
+- **Plan (original):**
   1. Crear `src/components/EstadoCarga.tsx` (indicador) y `src/components/ErrorCarga.tsx` (mensaje + botón "Reintentar" que llama a `recargar`).
   2. En [inicio.tsx](<../src/app/(tabs)/inicio.tsx>), [cuidados.tsx](<../src/app/(tabs)/cuidados.tsx>), [vacunas.tsx](<../src/app/(tabs)/vacunas.tsx>), [mascota/index.tsx](<../src/app/(tabs)/mascota/index.tsx>) e [historial.tsx](<../src/app/(tabs)/mascota/historial.tsx>): leer `cargando` y `error` del proveedor antes de decidir el estado vacío.
   3. En `SinMascota`: no mostrarse mientras `useMascotas().cargando`.
@@ -167,7 +167,7 @@ Complejidad: **S** = horas · **M** = 1–2 días · **L** = varios días.
   2. Crear `src/lib/numeros.ts` con una sola conversión de texto a número.
   3. Hacer que `data/mascotas.ts` use `lib/fechas.ts`.
   4. Crear `src/components/PieFormulario.tsx` (error + botón guardar + botón eliminar).
-  5. Crear `src/lib/almacenamiento.ts` con `subirArchivo(bucket, ruta, uri, tipo)`.
+  5. ~~Crear `src/lib/almacenamiento.ts` con `subirArchivo(bucket, ruta, uri, tipo)`.~~ Hecho el 15 nov 2026 al corregir la subida de fotos.
   6. Guardar la dosis del medicamento sin frecuencia ni duración y componer el texto al mostrar.
   7. Quitar dependencias sin uso tras comprobar con `npx expo-doctor` y un arranque limpio; borrar `gala.jpg`, `cancelarTodo` o usarla al cerrar sesión.
   8. Actualizar o reemplazar [README.md](../README.md).

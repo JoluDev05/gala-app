@@ -68,6 +68,8 @@ Proyecto Supabase: "Gala", ref `ghutqhbwloshufiavyhz`, región us-east-1.
 
 **Acciones de los proveedores.** Devuelven `Promise<{ error?: string }>` con el mensaje ya en español; no lanzan. Tras escribir, vuelven a leer de la base (no hay actualización optimista).
 
+**Carga y errores de lectura.** Toda pantalla que lista datos usa `useCarga()` de [src/datos/carga.ts](src/datos/carga.ts): devuelve `<PantallaCarga>` mientras `carga.cargando` (o si hay error y no hay datos), muestra `<ErrorCarga>` si hay error con datos, y pasa `onRecargar={carga.recargar}` a `<Pantalla>`. Nunca mostrar un estado vacío sin comprobar antes `carga`.
+
 **Formularios.** Un mismo archivo crea y edita: sin parámetro `id` crea, con `id` edita y muestra "Eliminar". Estado local con `useState`, error en un `<Texto color="peligro">` sobre el botón, botón deshabilitado mientras guarda. Borrar siempre pasa por `confirmar()` de [src/lib/confirmar.ts](src/lib/confirmar.ts).
 
 **Estilos.** Clases de NativeWind con los tokens de [tailwind.config.js](tailwind.config.js): `bg-fondo`, `bg-superficie`, `bg-marca`, `bg-acento`, `text-tinta`, `text-enlace`, `border-borde`, `border-borde-suave`, `bg-verde|azul|amarillo|rosa`; radios `rounded-sm|md|lg` (8/16/24). No usar colores hex en clases.
@@ -82,6 +84,7 @@ Siempre:
 - Toda tabla nueva: columna `usuario_id` con `default auth.uid()`, RLS activo y política por `usuario_id`. Los archivos de Storage van en `<uid>/…`.
 - Todo cambio de esquema: aplicarlo en Supabase **y** guardar el SQL en `supabase/migrations/NNNN_nombre.sql`.
 - Registrar cada ruta nueva en el `Stack.Protected` que corresponda en [src/app/_layout.tsx](src/app/_layout.tsx) (con sesión o sin sesión).
+- Subir archivos a Storage solo con `subirArchivo()` de [src/lib/almacenamiento.ts](src/lib/almacenamiento.ts). No usar `fetch(uri)` para leer archivos locales: en Android devuelve contenido vacío.
 - Al borrar filas con archivos (consultas, mascotas), borrar también los objetos de Storage: la cascada de Postgres no los elimina.
 
 Nunca:
